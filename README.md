@@ -2,6 +2,8 @@
 
 A local checker for Claude Messages tool_result errors. Find the first broken call and export a small synthetic regression case. No install or API key. The checker never calls a model or runs your tools.
 
+[Open Turncase online](https://crafalsky.github.io/turncase/) · [Report a result or problem](https://github.com/CRafalsky/turncase/issues)
+
 ## Start here
 
 Download [the standalone HTML](./index.html) and open it locally, or inspect [the standalone Node script](./check-claude-tool-results.mjs) and run it with Node 18 or later.
