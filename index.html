@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turncase | Claude tool result checker</title>
+<meta name="description" content="Find missing tool_result blocks, misordered results and images in error responses. Turn a Claude Messages failure into a small synthetic test case locally.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' fill='%23153b32' rx='9'/%3E%3Cpath fill='none' stroke='%23dcff9e' stroke-width='3' d='M9 10h12a6 6 0 0 1 0 12H10m4-5-5 5 5 5'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#152f2b;--green:#146a52;--line:#cbd8d2;--lime:#d8ffa4;--mono:ui-monospace,Consolas,monospace}
+body{margin:0;background:#f5f8f6;color:var(--ink);font:1rem/1.5 system-ui,-apple-system,'Segoe UI',sans-serif}
+button,select{font:inherit;font-weight:600;cursor:pointer;min-height:40px;border-radius:8px;transition:background .12s}
+button{color:inherit;background:transparent;border:1px solid var(--line);padding:8px 14px}
+button:hover{background:#e8f1ec}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #469ccc;outline-offset:3px}
+a{color:var(--green);text-underline-offset:3px}
+h1,h2,p,pre{margin:0}svg{display:block;flex:none}
+.shell{width:min(1150px,91vw);margin:auto}
+header{border-bottom:1px solid var(--line);background:#fff}
+.row,nav,.brand,.tag,.bar,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav,.bar{justify-content:space-between}
+nav{min-height:72px;padding:12px 0}
+.brand{font-size:1.35rem;font-weight:750;letter-spacing:-.05em;gap:10px}
+.tag{color:#336255;font-size:.91rem;gap:7px;font-weight:550}
+button.small,nav button,select,.quiet{font-size:.9rem}
+.quiet{border:0;padding:6px;color:#42615a}
+.primary{color:#fff;background:#12634d;border-color:#12634d;padding-inline:22px}
+.primary:hover{background:#0d493b}
+.intro{padding:clamp(22px,3vw,34px) 0 22px}
+h1{font-size:clamp(2rem,4.1vw,3.35rem);font-weight:680;letter-spacing:-.055em;line-height:1.08;text-wrap:balance}
+.intro p{margin-top:13px;font-size:1.075rem;color:#48625b;max-width:740px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.pane{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;min-width:0;background:white;overflow:hidden}
+.bar,.actions{padding:16px 21px;min-height:72px;gap:8px}
+.bar{border-bottom:1px solid var(--line)}
+h2{font-size:1.09rem;letter-spacing:-.025em;font-weight:680}
+select{appearance:none;max-width:100%;padding:6px 32px 6px 11px;color:#274e43;background:#f5f8f6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath fill='none' stroke='%23336454' stroke-width='1.8' d='m1 1 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center;border:1px solid var(--line)}
+textarea,code,pre{font: .9rem/1.55 var(--mono);tab-size:2}
+textarea{display:block;min-height:310px;flex:1;resize:vertical;width:100%;border:0;padding:20px;white-space:pre-wrap;overflow-wrap:anywhere;color:#19483b;background:#fff}
+textarea:focus-visible{outline-offset:-3px}
+.actions{border-top:1px solid var(--line)}
+.grow{flex:1}
+#size{font-size:.82rem;color:#506460}
+.dark{color:#f7fbf9;background:#132f2a;border-color:#132f2a}
+.dark .bar,.dark .actions{border-color:#37514b}
+#state{display:inline-flex;align-items:center;gap:7px;color:var(--lime);font-size:.875rem;font-weight:600}
+#state.warn{color:#ffd39e}
+#state:before{content:'';width:8px;height:8px;background:currentColor;border-radius:50%}
+.report{padding:18px 22px 14px}
+h3{font-size:1.34rem;line-height:1.25;letter-spacing:-.03em;margin:0 0 8px}
+#path{color:#ffd39e;display:block;overflow-wrap:anywhere;margin-bottom:8px}
+#hint{color:#d0dfda}
+#fixtureArea{padding:2px 22px 18px}
+#fixtureArea p{color:#c6d6d0;font-size:.88rem;margin-bottom:7px}
+pre{overflow:auto;max-height:160px;padding:13px;background:#0b211e;border-radius:8px;color:#d9ffbd;white-space:pre-wrap;overflow-wrap:anywhere}
+.dark button{border-color:#527168}
+.dark button:hover{background:#234c42}
+.dark .bright{background:var(--lime);color:#142f29;border-color:var(--lime)}
+.dark .bright:hover{background:#bbec7d}
+#notice{color:#dafeac;font-size:.9rem}
+#feedback{margin-top:16px;padding:18px 22px;border:1px solid var(--line);border-radius:12px;background:white}
+#feedback .row{margin:12px 0}
+#feedback p{font-size:.9rem;color:#50645e}
+.lower{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;padding:18px 0;color:#51665f;font-size:.91rem}
+details{border-top:1px solid var(--line);padding:14px 0;max-width:100%;overflow-wrap:anywhere}
+summary{cursor:pointer;font-weight:620}
+details p{max-width:820px;color:#405a53;margin:10px 0}
+details pre{max-width:680px;margin:12px 0}
+footer{padding:18px 0 38px;color:#51665f;font-size:.86rem}
+[hidden]{display:none!important}
+@media(max-width:850px){.grid{grid-template-columns:1fr}.shell{width:93%}textarea{min-height:260px;max-height:440px}.bar,.actions{padding:13px 15px}.row{gap:7px}.intro p{font-size:1rem}.report{padding:16px}.actions button{padding-inline:12px}}
+@media(max-width:560px){nav .tag{display:none}.brand{font-size:1.15rem}.brand svg{width:29px}nav button{font-size:.85rem;padding:6px 10px}.bar{min-height:60px}h2{font-size:1rem}.intro{padding:25px 2px 20px}#size{display:none}.actions{gap:6px}#fixtureArea{padding-inline:16px}.lower{gap:10px}.primary{font-size:.95rem}textarea{font-size:1rem}#feedback{padding:14px}#feedback button{padding:7px 9px}}
+</style></head>
+<body><header><nav class="shell"><div class="brand"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36"><rect width="36" height="36" fill="#153b32" rx="9"/><path fill="none" stroke="#dcff9e" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" d="M9 10h12a6 6 0 0 1 0 12H10m4-5-5 5 5 5"/></svg>Turncase</div>
+<div class="row"><span class="tag"><svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="7" width="12" height="9" rx="2"/><path d="M5 7V5a3 3 0 1 1 6 0v2M8 11v2"/></svg>Local processing</span><button id="cli">Download CLI</button></div></nav></header>
+<main class="shell"><div class="intro"><h1>Find the broken tool call.</h1><p>Paste a Claude Messages request to find the first pairing or ordering error. Export a small test case with synthetic content. Your request stays on this device.</p></div>
+<div class="grid">
+<section class="pane"><div class="bar"><h2><label for="raw">Request JSON</label></h2>
+<select id="sample" aria-label="Choose an example"><option value="" disabled>Custom input</option><option value="order" selected>Example · Order</option><option value="missing">Example · Missing</option><option value="image">Example · Image</option><option value="pass">Example · Valid</option></select></div>
+<textarea id="raw" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" wrap="soft" aria-describedby="privacy" placeholder="Paste a request object or messages array here"></textarea>
+<div class="actions"><button id="load" class="small">Open file</button><input id="file" hidden type="file" accept=".json,application/json"><button class="quiet" id="clear">Clear</button><span id="size"></span><span class="grow"></span><button id="run" class="primary">Check request</button></div>
+</section>
+<section class="pane dark" id="output" aria-label="Diagnostic result"><div class="bar"><h2>Diagnosis</h2><span id="state"></span></div>
+<div class="report" aria-live="polite"><h3 id="title"></h3><code id="path"></code><p id="hint"></p></div>
+<div id="fixtureArea"><p>Synthetic test case</p><pre id="fixture" tabindex="0"></pre></div><div class="grow"></div>
+<div class="actions" id="exports"><button id="copy" class="bright">Copy test case</button><button id="save" class="small">Save JSON</button><span id="notice" role="status"></span></div>
+</section></div>
+<section id="feedback" hidden><h2>Did the check help?</h2><div class="row"><button class="small" data-answer="useful">Yes</button><button class="small" data-answer="wrong">Wrong diagnosis</button><button class="small" data-answer="missed">Missed a problem</button><button class="small" data-answer="test_added">Added a test</button><button class="small" data-answer="reused">Used it again</button></div><p role="status" id="sent">Optional. Clicking sends only the selected answer to a daily counter. No request or test case is sent.</p></section>
+<div class="lower"><span id="privacy">Synchronous client tools only · 8 MiB limit · No API calls to Claude</span><a href="#usage" id="show">Use from the command line</a></div>
+<details id="scope"><summary>What does this check?</summary><p>Turncase checks missing, duplicate and unexpected results, duplicate calls within a turn, result placement and non-text content in error results. Consecutive messages with the same role form one turn. Paths use zero-based indexes in the original input.</p><p>Use a complete outbound request. Async and server tools are outside scope. A clear check covers these rules only. Each synthetic case reproduces the local diagnosis. It omits unrelated blocks and uses placeholder media, so it cannot establish a live API response. Inspect the remaining structure before sharing.</p><p><a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls" rel="noreferrer">Claude tool call documentation</a> · <a href="https://github.com/openclaw/openclaw/issues/211056" rel="noreferrer">Reported image error</a></p></details>
+<details id="usage"><summary>Offline CLI and agent integration</summary><p>Download and inspect the standalone script. With Node.js 18 or later, open a UTF-8 request file or pipe it through standard input. No packages or API key required.</p><pre>node check-claude-tool-results.mjs request.json</pre><p>Read the JSON fields <code>code</code>, <code>path</code> and <code>fixture</code>. Exit 0 means no finding, 1 means a finding and 2 means invalid or unsupported input. The CLI works offline and sends no analytics.</p><p id="remote"><a href="/llms.txt">Agent guide</a> · <a href="/check-claude-tool-results.mjs" download>Standalone script</a></p></details>
+<footer>Turncase 0.1.0</footer></main>
+<script id="core">// Turncase 0.1.0 | read-only structural checks for synchronous Claude Messages.
+// Accept one outbound request or messages array. A fixture reproduces a local rule.
+// Never executes tools, makes network calls or writes the input.
+const limit = 8 * 1024 * 1024
+const labels = {
+  MISSING_RESULT: ['A tool result is missing','Check the next user turn for the matching tool_use_id. Restore the recorded result or remove the abandoned pair before sending. Never rerun a side effect just to fill the gap.'],
+  DUPLICATE_CALL: ['Duplicate call ID','Two calls in one assistant turn share an ID. Check how parallel calls are assembled.'],
+  DUPLICATE_RESULT: ['Duplicate result','This call has already received a result in the same turn. Check the retry and merge logic.'],
+  UNEXPECTED_RESULT: ['Unmatched result','Check the ID against calls in the previous assistant turn. A history cut may have removed its call.'],
+  RESULT_ORDER: ['Result out of order','Put all tool_result blocks first in the user turn. Move any extra text or images after the last result.'],
+  ERROR_CONTENT: ['Non-text error result','Keep the error flag and supply only text in the error result. Store image or document attachments separately.'],
+  READ_ERROR: ['Cannot read input','Provide a readable UTF-8 JSON file or pipe one JSON value to stdin.'],
+  BAD_JSON: ['Cannot parse JSON','Paste one JSON request or messages array without log prefixes, Markdown fences or trailing commas.'],
+  BAD_SHAPE: ['Unexpected message format','Use a nonempty array of user and assistant messages with string or block content. Tool blocks must have the correct role and a nonempty ID.'],
+  OUT_OF_SCOPE: ['Unsupported block','Use synchronous client tool calls only. Async results, server tools and unrecognized block types are outside this check.'],
+  TOO_LARGE: ['Input exceeds the limit','Use up to 8 MiB, 10,000 messages and 50,000 blocks. Keep both sides of each tool exchange together.'],
+  NO_FINDING: ['No pairing issue found','The listed checks passed. This does not validate the full request or predict API acceptance.'],
+  NO_CALLS: ['No tool calls found','This conversation contains no client tool exchanges to check.']
+}
+function report(status,code,path=null,fixture=null){
+  const [title,hint]=labels[code]
+  return {version:'0.1.0',status,code,title,hint,path,fixture}
+}
+const bad=(code,path)=>report('invalid',code,path)
+const unsupported=path=>report('unsupported','OUT_OF_SCOPE',path)
+const roles=['user','assistant']
+const plain=['text','image','document','thinking','redacted_thinking']
+const validId=s=>typeof s==='string' && s.trim().length>0
+const isObject=x=>x!==null && typeof x==='object' && !Array.isArray(x)
+
+function read(raw){
+  if(typeof raw!=='string') return bad('BAD_JSON')
+  if(raw.length>limit || new TextEncoder().encode(raw).length>limit) return bad('TOO_LARGE')
+  let data
+  try {data=JSON.parse(raw.replace(/^\uFEFF/,''))} catch {return bad('BAD_JSON')}
+  const arr=Array.isArray(data), messages=arr?data:data?.messages
+  if(!Array.isArray(messages)||!messages.length) return bad('BAD_SHAPE')
+  if(messages.length>10000) return bad('TOO_LARGE')
+  const turns=[]
+  let count=0
+  for(const [i,m] of messages.entries()){
+    const root=(arr?'':'messages')+'['+i+']'
+    if(!isObject(m)||!roles.includes(m.role)) return bad('BAD_SHAPE',root)
+    if('tool_calls' in m || 'function_call' in m || 'tool_call_id' in m) return unsupported(root)
+    const blocks=typeof m.content==='string'?[{type:'text'}]:m.content
+    if(!Array.isArray(blocks)||blocks.length===0) return bad('BAD_SHAPE',root+'.content')
+    // Like the Messages API, coalesce consecutive turns with the same role.
+    if(turns.at(-1)?.role!==m.role) turns.push({role:m.role,items:[]})
+    for(const [j,b] of blocks.entries()){
+      const path=root+'.content['+j+']'
+      if(++count>50000) return bad('TOO_LARGE')
+      if(!isObject(b)||typeof b.type!=='string') return bad('BAD_SHAPE',path)
+      const item={path,type:b.type}
+      if(b.type==='tool_use'){
+        if(m.role!=='assistant'||!validId(b.id)) return bad('BAD_SHAPE',path)
+        if(b.caller && b.caller.type!=='direct') return unsupported(path)
+        item.id=b.id
+      } else if(b.type==='tool_result'){
+        if('status' in b) return unsupported(path)
+        if(m.role!=='user'||!validId(b.tool_use_id)||('is_error' in b && typeof b.is_error!=='boolean')) return bad('BAD_SHAPE',path)
+        item.id=b.tool_use_id
+        if(Array.isArray(b.content)){
+          count+=b.content.length
+          if(count>50000) return bad('TOO_LARGE')
+          for(const [k,p] of b.content.entries()){
+            if(!isObject(p)||typeof p.type!=='string') return bad('BAD_SHAPE',path+'.content['+k+']')
+            if(!['text','image','document'].includes(p.type)) return unsupported(path+'.content['+k+']')
+            if(b.is_error && p.type!=='text' && !item.media) {
+              item.media=p.type
+              item.detail=path+'.content['+k+']'
+            }
+          }
+        } else if(b.content!==undefined && typeof b.content!=='string') return bad('BAD_SHAPE',path)
+      } else if(!plain.includes(b.type)) return unsupported(path)
+      turns.at(-1).items.push(item)
+    }
+  }
+  return {turns}
+}
+
+// Project a small witness onto a fixed alphabet. Keep only the equality of IDs,
+// the type of the obstruction and the order required for the first finding.
+function project(calls,results){
+  const names=new Map()
+  function name(id){if(!names.has(id)) names.set(id,'toolu_'+(names.size+1));return names.get(id)}
+  const placeholder=type=>type==='image'||type==='document' ?
+    {type,source:{type:'url',url:'https://example.invalid/sample.'+(type==='image'?'png':'pdf')}} :
+    {type:'text',text:'Note'}
+  const messages=[{role:'user',content:'Test'}]
+  if(calls.length) messages.push({role:'assistant',content:calls.map(c=>({type:'tool_use',id:name(c.id),name:'sample',input:{}}))})
+  const content=results.map(r=>{
+    if(r.type!=='tool_result') return placeholder(r.type)
+    const answer={type:'tool_result',tool_use_id:name(r.id),content:'OK'}
+    if(r.media) return {...answer,is_error:true,content:[placeholder(r.media)]}
+    return answer
+  })
+  if(content.length) messages.push({role:'user',content})
+  return {messages}
+}
+
+function check(raw){
+  const input=read(raw)
+  if(!input.turns) return input
+  let pending=new Map(), seenCall=false
+  const issue=(code,item,calls,results)=>report('issue',code,code==='ERROR_CONTENT'?item.detail:item.path,project(calls,results))
+  for(const turn of input.turns){
+    if(turn.role==='assistant'){
+      for(const b of turn.items){
+        if(b.type!=='tool_use') continue
+        if(pending.has(b.id)) return issue('DUPLICATE_CALL',b,[pending.get(b.id),b],[])
+        pending.set(b.id,b)
+        seenCall=true
+      }
+      continue
+    }
+    const answered=new Map()
+    // Retain a completed sibling when parallelism was part of the failure.
+    function parallel(code,call,results){
+      const sibling=answered.values().next().value
+      if(!sibling) return issue(code,code==='RESULT_ORDER'?results.at(-1):call,[call],results)
+      const calls=[...pending.values()].filter(c=>c.id===call.id||c.id===sibling.id)
+      return issue(code,code==='RESULT_ORDER'?results.at(-1):call,calls,[sibling,...results])
+    }
+    let obstacle=null
+    for(const b of turn.items){
+      if(b.type!=='tool_result'){obstacle??=b;continue}
+      const call=pending.get(b.id)
+      if(!call) return issue('UNEXPECTED_RESULT',b,[...pending.values()].slice(0,1),[b])
+      if(answered.has(b.id)) return issue('DUPLICATE_RESULT',b,[call],[answered.get(b.id),b])
+      if(obstacle) return parallel('RESULT_ORDER',call,[obstacle,b])
+      if(b.media) return issue('ERROR_CONTENT',b,[call],[b])
+      answered.set(b.id,b)
+    }
+    for(const call of pending.values()){
+      if(!answered.has(call.id)) return parallel('MISSING_RESULT',call,answered.size?[]:[{type:'text'}])
+    }
+    pending=new Map()
+  }
+  if(pending.size){
+    const first=pending.values().next().value
+    return issue('MISSING_RESULT',first,[first],[])
+  }
+  return report('clear',seenCall?'NO_FINDING':'NO_CALLS')
+}
+</script>
+<script>'use strict'
+const el=id=>document.getElementById(id)
+const raw=el('raw'), sample=el('sample')
+const local=true
+el('remote').hidden=local
+let epoch=0, feedbackBusy=false, sent=false
+const start={role:'user',content:'Read two items.'}
+const call=id=>({type:'tool_use',id,name:'read',input:{}})
+const answer=tool_use_id=>({type:'tool_result',tool_use_id,content:'OK'})
+const note={type:'text',text:'One more thing.'}
+function demo(){
+  const kind=sample.value
+  const responses=[answer('a'),answer('b')]
+  if(kind==='order') responses.splice(1,0,note)
+  if(kind==='missing') responses.pop()
+  if(kind==='pass') responses.push(note)
+  if(kind==='image') responses[0]={...answer('a'),is_error:true,content:[{type:'image',source:{type:'url',url:'https://example.invalid/a.png'}}]}
+  const msgs=[start,{role:'assistant',content:[call('a'),call('b')]},{role:'user',content:responses}]
+  const lines=msgs.map(m=>Array.isArray(m.content)?'    {"role":"'+m.role+'","content":[\n      '+m.content.map(x=>JSON.stringify(x)).join(',\n      ')+'\n    ]}':'    '+JSON.stringify(m))
+  raw.value='{\n  "messages": [\n'+lines.join(',\n')+'\n  ]\n}'
+  epoch++
+  run()
+}
+function render(result){
+  const found=!!result?.fixture
+  el('title').textContent=result?.title||'Ready to check'
+  el('hint').textContent=result?.hint||'Paste JSON or open a local file, then choose Check request.'
+  el('path').textContent=result?.path||''
+  el('state').textContent=result?({issue:'Issue found',clear:'Clear',invalid:'Invalid input',unsupported:'Outside scope'})[result.status]:'Waiting'
+  el('state').classList.toggle('warn',!!result&&result.status!=='clear')
+  el('fixtureArea').hidden=el('exports').hidden=!found
+  el('fixture').textContent=found?JSON.stringify(result.fixture,null,2):''
+  el('fixture').scrollTop=0
+  el('notice').textContent=''
+  el('feedback').hidden=local||!result||!['issue','clear'].includes(result.status)||!!sample.value
+  const size=new TextEncoder().encode(raw.value).length
+  el('size').textContent=size>1024?(size/1024).toFixed(1)+' KiB':size+' B'
+  el('run').disabled=!raw.value.trim()
+}
+function run(){render(check(raw.value))}
+function changed(){epoch++;sample.value='';render(null)}
+raw.addEventListener('input',changed)
+raw.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();run()}})
+sample.onchange=demo
+el('clear').onclick=()=>{raw.value='';changed();raw.focus()}
+el('load').onclick=()=>el('file').click()
+el('file').onchange=async e=>{
+  const file=e.target.files[0]
+  if(!file) return
+  e.target.value=''
+  raw.value=''
+  changed()
+  const current=epoch
+  if(file.size>limit) {render(bad('TOO_LARGE'));return}
+  try{
+    const input=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
+    if(epoch!==current) return
+    raw.value=input
+    run()
+  }catch{if(epoch===current)render({title:'Cannot read file',status:'invalid',hint:'Choose a UTF-8 encoded JSON file or paste the request.'})}
+}
+el('run').onclick=()=>{run();if(innerWidth<=850)el('output').scrollIntoView({block:'nearest'})}
+el('copy').onclick=async()=>{
+  const current=epoch
+  try{
+    await navigator.clipboard.writeText(el('fixture').textContent)
+    if(current===epoch)el('notice').textContent='Copied'
+  }catch{if(current===epoch){el('notice').textContent='Select the text or save JSON.';el('fixture').focus()}}
+}
+function save(name,content,type){
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([content],{type}))
+  a.download=name
+  document.body.append(a)
+  a.click()
+  a.remove()
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+el('save').onclick=()=>save('test-case.json',el('fixture').textContent,'application/json')
+el('cli').onclick=()=>save('check-claude-tool-results.mjs',"// Turncase 0.1.0 | read-only structural checks for synchronous Claude Messages.\n// Accept one outbound request or messages array. A fixture reproduces a local rule.\n// Never executes tools, makes network calls or writes the input.\nexport const limit = 8 * 1024 * 1024\nconst labels = {\n  MISSING_RESULT: ['A tool result is missing','Check the next user turn for the matching tool_use_id. Restore the recorded result or remove the abandoned pair before sending. Never rerun a side effect just to fill the gap.'],\n  DUPLICATE_CALL: ['Duplicate call ID','Two calls in one assistant turn share an ID. Check how parallel calls are assembled.'],\n  DUPLICATE_RESULT: ['Duplicate result','This call has already received a result in the same turn. Check the retry and merge logic.'],\n  UNEXPECTED_RESULT: ['Unmatched result','Check the ID against calls in the previous assistant turn. A history cut may have removed its call.'],\n  RESULT_ORDER: ['Result out of order','Put all tool_result blocks first in the user turn. Move any extra text or images after the last result.'],\n  ERROR_CONTENT: ['Non-text error result','Keep the error flag and supply only text in the error result. Store image or document attachments separately.'],\n  READ_ERROR: ['Cannot read input','Provide a readable UTF-8 JSON file or pipe one JSON value to stdin.'],\n  BAD_JSON: ['Cannot parse JSON','Paste one JSON request or messages array without log prefixes, Markdown fences or trailing commas.'],\n  BAD_SHAPE: ['Unexpected message format','Use a nonempty array of user and assistant messages with string or block content. Tool blocks must have the correct role and a nonempty ID.'],\n  OUT_OF_SCOPE: ['Unsupported block','Use synchronous client tool calls only. Async results, server tools and unrecognized block types are outside this check.'],\n  TOO_LARGE: ['Input exceeds the limit','Use up to 8 MiB, 10,000 messages and 50,000 blocks. Keep both sides of each tool exchange together.'],\n  NO_FINDING: ['No pairing issue found','The listed checks passed. This does not validate the full request or predict API acceptance.'],\n  NO_CALLS: ['No tool calls found','This conversation contains no client tool exchanges to check.']\n}\nfunction report(status,code,path=null,fixture=null){\n  const [title,hint]=labels[code]\n  return {version:'0.1.0',status,code,title,hint,path,fixture}\n}\nconst bad=(code,path)=>report('invalid',code,path)\nconst unsupported=path=>report('unsupported','OUT_OF_SCOPE',path)\nconst roles=['user','assistant']\nconst plain=['text','image','document','thinking','redacted_thinking']\nconst validId=s=>typeof s==='string' && s.trim().length>0\nconst isObject=x=>x!==null && typeof x==='object' && !Array.isArray(x)\n\nfunction read(raw){\n  if(typeof raw!=='string') return bad('BAD_JSON')\n  if(raw.length>limit || new TextEncoder().encode(raw).length>limit) return bad('TOO_LARGE')\n  let data\n  try {data=JSON.parse(raw.replace(/^\\uFEFF/,''))} catch {return bad('BAD_JSON')}\n  const arr=Array.isArray(data), messages=arr?data:data?.messages\n  if(!Array.isArray(messages)||!messages.length) return bad('BAD_SHAPE')\n  if(messages.length>10000) return bad('TOO_LARGE')\n  const turns=[]\n  let count=0\n  for(const [i,m] of messages.entries()){\n    const root=(arr?'':'messages')+'['+i+']'\n    if(!isObject(m)||!roles.includes(m.role)) return bad('BAD_SHAPE',root)\n    if('tool_calls' in m || 'function_call' in m || 'tool_call_id' in m) return unsupported(root)\n    const blocks=typeof m.content==='string'?[{type:'text'}]:m.content\n    if(!Array.isArray(blocks)||blocks.length===0) return bad('BAD_SHAPE',root+'.content')\n    // Like the Messages API, coalesce consecutive turns with the same role.\n    if(turns.at(-1)?.role!==m.role) turns.push({role:m.role,items:[]})\n    for(const [j,b] of blocks.entries()){\n      const path=root+'.content['+j+']'\n      if(++count>50000) return bad('TOO_LARGE')\n      if(!isObject(b)||typeof b.type!=='string') return bad('BAD_SHAPE',path)\n      const item={path,type:b.type}\n      if(b.type==='tool_use'){\n        if(m.role!=='assistant'||!validId(b.id)) return bad('BAD_SHAPE',path)\n        if(b.caller && b.caller.type!=='direct') return unsupported(path)\n        item.id=b.id\n      } else if(b.type==='tool_result'){\n        if('status' in b) return unsupported(path)\n        if(m.role!=='user'||!validId(b.tool_use_id)||('is_error' in b && typeof b.is_error!=='boolean')) return bad('BAD_SHAPE',path)\n        item.id=b.tool_use_id\n        if(Array.isArray(b.content)){\n          count+=b.content.length\n          if(count>50000) return bad('TOO_LARGE')\n          for(const [k,p] of b.content.entries()){\n            if(!isObject(p)||typeof p.type!=='string') return bad('BAD_SHAPE',path+'.content['+k+']')\n            if(!['text','image','document'].includes(p.type)) return unsupported(path+'.content['+k+']')\n            if(b.is_error && p.type!=='text' && !item.media) {\n              item.media=p.type\n              item.detail=path+'.content['+k+']'\n            }\n          }\n        } else if(b.content!==undefined && typeof b.content!=='string') return bad('BAD_SHAPE',path)\n      } else if(!plain.includes(b.type)) return unsupported(path)\n      turns.at(-1).items.push(item)\n    }\n  }\n  return {turns}\n}\n\n// Project a small witness onto a fixed alphabet. Keep only the equality of IDs,\n// the type of the obstruction and the order required for the first finding.\nfunction project(calls,results){\n  const names=new Map()\n  function name(id){if(!names.has(id)) names.set(id,'toolu_'+(names.size+1));return names.get(id)}\n  const placeholder=type=>type==='image'||type==='document' ?\n    {type,source:{type:'url',url:'https://example.invalid/sample.'+(type==='image'?'png':'pdf')}} :\n    {type:'text',text:'Note'}\n  const messages=[{role:'user',content:'Test'}]\n  if(calls.length) messages.push({role:'assistant',content:calls.map(c=>({type:'tool_use',id:name(c.id),name:'sample',input:{}}))})\n  const content=results.map(r=>{\n    if(r.type!=='tool_result') return placeholder(r.type)\n    const answer={type:'tool_result',tool_use_id:name(r.id),content:'OK'}\n    if(r.media) return {...answer,is_error:true,content:[placeholder(r.media)]}\n    return answer\n  })\n  if(content.length) messages.push({role:'user',content})\n  return {messages}\n}\n\nexport function check(raw){\n  const input=read(raw)\n  if(!input.turns) return input\n  let pending=new Map(), seenCall=false\n  const issue=(code,item,calls,results)=>report('issue',code,code==='ERROR_CONTENT'?item.detail:item.path,project(calls,results))\n  for(const turn of input.turns){\n    if(turn.role==='assistant'){\n      for(const b of turn.items){\n        if(b.type!=='tool_use') continue\n        if(pending.has(b.id)) return issue('DUPLICATE_CALL',b,[pending.get(b.id),b],[])\n        pending.set(b.id,b)\n        seenCall=true\n      }\n      continue\n    }\n    const answered=new Map()\n    // Retain a completed sibling when parallelism was part of the failure.\n    function parallel(code,call,results){\n      const sibling=answered.values().next().value\n      if(!sibling) return issue(code,code==='RESULT_ORDER'?results.at(-1):call,[call],results)\n      const calls=[...pending.values()].filter(c=>c.id===call.id||c.id===sibling.id)\n      return issue(code,code==='RESULT_ORDER'?results.at(-1):call,calls,[sibling,...results])\n    }\n    let obstacle=null\n    for(const b of turn.items){\n      if(b.type!=='tool_result'){obstacle??=b;continue}\n      const call=pending.get(b.id)\n      if(!call) return issue('UNEXPECTED_RESULT',b,[...pending.values()].slice(0,1),[b])\n      if(answered.has(b.id)) return issue('DUPLICATE_RESULT',b,[call],[answered.get(b.id),b])\n      if(obstacle) return parallel('RESULT_ORDER',call,[obstacle,b])\n      if(b.media) return issue('ERROR_CONTENT',b,[call],[b])\n      answered.set(b.id,b)\n    }\n    for(const call of pending.values()){\n      if(!answered.has(call.id)) return parallel('MISSING_RESULT',call,answered.size?[]:[{type:'text'}])\n    }\n    pending=new Map()\n  }\n  if(pending.size){\n    const first=pending.values().next().value\n    return issue('MISSING_RESULT',first,[first],[])\n  }\n  return report('clear',seenCall?'NO_FINDING':'NO_CALLS')\n}\n// CLI for Node 18 or newer. Exit codes 0 clear, 1 finding, 2 invalid or unsupported.\nif(typeof process!=='undefined' && process.versions?.node && process.argv[1]){\n  const {pathToFileURL}=await import('node:url')\n  if(import.meta.url===pathToFileURL(process.argv[1]).href){\n    const args=process.argv.slice(2)\n    if(args.includes('--help')||args.length>1||(!args.length && process.stdin.isTTY)){\n      const {basename}=await import('node:path')\n      console.log('node '+basename(process.argv[1])+' request.json\\nOr pipe one outbound Claude Messages request or array on stdin. JSON output. Exit 0 clear, 1 finding, 2 invalid or unsupported. Limit 8 MiB. No network.')\n      if(!args.includes('--help')) process.exitCode=2\n    }else{\n      const chunks=[]\n      let size=0, result\n      try{\n        const {createReadStream}=await import('node:fs')\n        const input=args.length && args[0]!=='-'?createReadStream(args[0]):process.stdin\n        for await(const part of input){\n          size+=part.length\n          if(size>limit)break\n          chunks.push(part)\n        }\n      }catch{result=bad('READ_ERROR')}\n      if(!result && size>limit) result=bad('TOO_LARGE')\n      if(!result){\n        let raw\n        try {raw=new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks))} catch {raw=null}\n        result=check(raw)\n      }\n      process.stdout.write(JSON.stringify(result)+'\\n')\n      process.exitCode=result.status==='clear'?0:result.status==='issue'?1:2\n    }\n  }\n}",'text/javascript')
+el('show').onclick=()=>{el('usage').open=true}
+for(const button of document.querySelectorAll('[data-answer]')){
+  button.onclick=async()=>{
+    if(feedbackBusy||sent||local||sample.value||el('feedback').hidden) return
+    feedbackBusy=true
+    const buttons=document.querySelectorAll('[data-answer]')
+    buttons.forEach(b=>b.disabled=true)
+    try{
+      const response=await fetch('/feedback?source=browser&outcome='+button.dataset.answer,{method:'POST',referrerPolicy:'no-referrer',redirect:'error'})
+      if(response.status!==204) throw Error()
+      sent=true
+      el('sent').textContent='Thanks. Your answer was counted.'
+    }catch{
+      buttons.forEach(b=>b.disabled=false)
+      el('sent').textContent='Could not confirm your answer. You can try again.'
+    }finally{feedbackBusy=false}
+  }
+}
+demo()</script></body></html>

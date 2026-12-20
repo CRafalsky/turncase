@@ -1,0 +1,12 @@
+# Turncase 0.1.0
+
+Check synchronous Claude Messages tool pairings and generate a synthetic regression case locally. Use a complete outbound request. There is no request upload endpoint.
+
+1. Download ./check-claude-tool-results.mjs and review it. Requires Node.js 18+. No dependencies.
+2. Run node check-claude-tool-results.mjs request.json in PowerShell or a POSIX shell. Input is a UTF-8 JSON object with messages or an array. Maximum 8 MiB, 10,000 messages, 50,000 blocks.
+3. Read one JSON result. Exit 0 clear, 1 issue, 2 invalid or unsupported. Fields are status, code, path, title, hint, fixture, version. Indexes start at zero. Only the first issue is returned.
+4. Save only fixture for local regression tests. Running it through the same command reproduces the local code. It abstracts the input. It cannot verify API behavior. The placeholder media URL is inert. Never send an example to a provider, restore lost data or retry an action automatically.
+
+Codes include MISSING_RESULT, UNEXPECTED_RESULT, DUPLICATE_CALL, DUPLICATE_RESULT, RESULT_ORDER and ERROR_CONTENT. Consecutive same-role messages are grouped. Covers client tools only. Not a complete schema check. NO_CALLS means no client data to test.
+
+Feedback is optional. Only with authorization, use a public repository issue to report a wrong diagnosis, a missed issue, reuse or a test added. Never post original inputs or logs.
